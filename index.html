@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>悠闲钓鱼</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef6fb;--card:#fff;--text:#1d2b36;--sub:#6b7b88;--line:#d5e3ec;--sea1:#8fd3f4;--sea2:#2b7fc1;--btn:#2b7fc1;--btnt:#fff;--gold:#e0a100}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1a22;--card:#17262f;--text:#e6eef3;--sub:#8fa3b0;--line:#27404d;--sea1:#1d5a85;--sea2:#0b2a47;--btn:#3b95dd;--gold:#f5c542}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1a22;--card:#17262f;--text:#e6eef3;--sub:#8fa3b0;--line:#27404d;--sea1:#1d5a85;--sea2:#0b2a47;--btn:#3b95dd;--gold:#f5c542}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-user-select:none;user-select:none}
+.wrap{max-width:560px;margin:0 auto;padding:12px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.coins{font-size:22px;font-weight:700;color:var(--gold)}
+.sub{color:var(--sub);font-size:13px}
+.scene{position:relative;height:210px;border-radius:16px;overflow:hidden;background:linear-gradient(var(--sea1) 0 30%,var(--sea2) 30%);border:1px solid var(--line)}
+.sky{position:absolute;top:8px;right:14px;font-size:30px}
+.man{position:absolute;left:14px;top:34px;font-size:40px}
+.rod{position:absolute;left:52px;top:44px;font-size:30px}
+.bob{position:absolute;left:62%;top:42%;font-size:30px;transition:transform .25s}
+.bob.bite{animation:shake .2s infinite}
+.bob.hide{opacity:0}
+@keyframes shake{50%{transform:translateY(8px)}}
+.fish1,.fish2{position:absolute;font-size:22px;opacity:.55}
+.fish1{left:20%;top:70%;animation:sw 9s linear infinite}
+.fish2{left:60%;top:82%;animation:sw 13s linear infinite reverse}
+@keyframes sw{0%{transform:translateX(-30px)}50%{transform:translateX(60px)}100%{transform:translateX(-30px)}}
+.msg{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5);padding:0 8px}
+.cast{width:100%;margin:10px 0;padding:16px;font-size:20px;font-weight:700;border:0;border-radius:14px;background:var(--btn);color:var(--btnt);cursor:pointer}
+.cast:active{transform:scale(.98)}
+.cast.hot{background:#e5484d;animation:pulse .4s infinite alternate}
+@keyframes pulse{to{transform:scale(1.03)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.card h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.inv{display:flex;flex-wrap:wrap;gap:6px;min-height:36px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:15px}
+.chip small{color:var(--sub)}
+button.sm{border:0;border-radius:10px;background:var(--btn);color:var(--btnt);padding:8px 12px;font-size:14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+.item{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item .ic{font-size:28px}
+.item .tx{flex:1;min-width:0}
+.item .tx b{display:block;font-size:15px}
+.log{font-size:13px;color:var(--sub);max-height:84px;overflow:auto}
+.log div{padding:1px 0}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tab{flex:1;padding:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;cursor:pointer;font-size:14px}
+.tab.on{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><div class="coins">💰 <span id="coins">0</span></div><div class="sub" id="stat"></div></div>
+    <button class="sm" id="reset">重置存档</button>
+  </div>
+
+  <div class="scene">
+    <div class="sky">☀️</div><div class="man">🧑‍🌾</div><div class="rod">🎣</div>
+    <div class="bob hide" id="bob">🔴</div>
+    <div class="fish1">🐟</div><div class="fish2">🐠</div>
+    <div class="msg" id="msg">点击下方按钮开始钓鱼</div>
+  </div>
+
+  <button class="cast" id="cast">🎣 抛竿</button>
+
+  <div class="card">
+    <h3><span>🪣 水桶 <span class="sub" id="cap"></span></span><button class="sm" id="sellAll">全部卖出</button></h3>
+    <div class="inv" id="inv"></div>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div class="card">
+    <h3>🏪 渔具店</h3>
+    <div class="tabs"><button class="tab on" data-t="rod">鱼竿</button><button class="tab" data-t="lure">鱼饵</button><button class="tab" data-t="bucket">水桶</button><button class="tab" data-t="dex">图鉴</button></div>
+    <div id="shop"></div>
+  </div>
+</div>
+
+<script>
+const FISH=[
+  {e:'👢',n:'破靴子',p:1,w:10,r:0},
+  {e:'🦐',n:'小虾',p:8,w:22,r:0},
+  {e:'🐟',n:'小鱼',p:12,w:28,r:0},
+  {e:'🐠',n:'热带鱼',p:25,w:16,r:1},
+  {e:'🦀',n:'螃蟹',p:35,w:14,r:1},
+  {e:'🐡',n:'河豚',p:55,w:9,r:2},
+  {e:'🦑',n:'鱿鱼',p:80,w:6,r:2},
+  {e:'🐙',n:'章鱼',p:130,w:4,r:3},
+  {e:'🦞',n:'龙虾',p:200,w:2.5,r:3},
+  {e:'🦈',n:'鲨鱼',p:450,w:1.2,r:4},
+  {e:'🐋',n:'鲸鱼',p:1200,w:.4,r:5}
+];
+const ESC=[0,.05,.1,.2,.25,.3,.35,.4,.45,.55,.65];
+const WX=[{e:'☀️',n:'晴天',sp:1,esc:0},{e:'⛅',n:'多云',sp:1.15,esc:0},{e:'🌧️',n:'下雨',sp:1.35,esc:.05},{e:'⛈️',n:'雷暴',sp:1.6,esc:.15}];
+let wx=0;
+function setWx(){wx=Math.floor(Math.random()*4);document.querySelector('.sky').textContent=WX[wx].e;render()}
+setInterval(setWx,45000);
+const RODS=[
+  {e:'🌿',n:'树枝鱼竿',cost:0,speed:1,desc:'等待时间正常'},
+  {e:'🎋',n:'竹制鱼竿',cost:60,speed:1.3,desc:'咬钩更快'},
+  {e:'🥢',n:'玻璃纤维竿',cost:300,speed:1.7,desc:'咬钩明显更快'},
+  {e:'⚡',n:'碳纤维竿',cost:1200,speed:2.3,desc:'极速咬钩'},
+  {e:'👑',n:'黄金鱼竿',cost:5000,speed:3.2,desc:'传说级速度'}
+];
+const LURES=[
+  {e:'🪱',n:'普通蚯蚓',cost:0,luck:0,desc:'基础鱼饵'},
+  {e:'🦗',n:'蟋蟀',cost:80,luck:.5,desc:'更容易钓到好货'},
+  {e:'🧀',n:'奶酪饵',cost:400,luck:1.2,desc:'稀有度提升'},
+  {e:'🦐',n:'鲜虾饵',cost:1500,luck:2.2,desc:'吸引大型猎物'},
+  {e:'💎',n:'闪光拟饵',cost:6000,luck:3.8,desc:'深海巨物最爱'}
+];
+const BUCKETS=[{e:'🪣',n:'小水桶',cost:0,cap:8},{e:'🛢️',n:'大水桶',cost:150,cap:16},{e:'🧊',n:'保鲜箱',cost:700,cap:30},{e:'🚢',n:'渔船货舱',cost:3000,cap:60}];
+
+const KEY='fishing_v1';
+let S={coins:0,rod:0,lure:0,bucket:0,inv:{},caught:0,dex:{}};
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d)S=Object.assign(S,d)}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const $=id=>document.getElementById(id);
+let state='idle',t1=null,t2=null,tab='rod';
+
+function count(){return Object.values(S.inv).reduce((a,b)=>a+b,0)}
+function log(t){const d=document.createElement('div');d.textContent=t;$('log').prepend(d);while($('log').children.length>20)$('log').lastChild.remove()}
+function say(t){$('msg').textContent=t}
+
+function pick(){
+  const luck=LURES[S.lure].luck;
+  const ws=FISH.map(f=>f.w*(f.r===0?Math.max(.25,1-luck*.18):1+luck*f.r*.6));
+  let x=Math.random()*ws.reduce((a,b)=>a+b,0);
+  for(let i=0;i<FISH.length;i++){x-=ws[i];if(x<=0)return i}
+  return 1;
+}
+
+$('cast').onclick=()=>{
+  if(state==='idle'){
+    if(count()>=BUCKETS[S.bucket].cap){say('水桶满了！先卖掉一些吧 🪣');return}
+    state='wait';$('cast').textContent='⏳ 等待鱼儿上钩…（点击可收回）';
+    $('bob').className='bob';say('鱼线已抛出…');
+    t1=setTimeout(()=>{
+      state='bite';$('bob').className='bob bite';$('cast').className='cast hot';
+      $('cast').textContent='❗ 快收杆！';say('有鱼咬钩了！');
+      t2=setTimeout(()=>{reset('鱼跑掉了… 🌊')},1300);
+    },(1800+Math.random()*3200)/(RODS[S.rod].speed*WX[wx].sp));
+  }else if(state==='wait'){
+    clearTimeout(t1);reset('收得太早啦，什么都没有。');
+  }else if(state==='bite'){
+    clearTimeout(t2);
+    const i=pick(),f=FISH[i];
+    const ec=Math.max(0,ESC[i]-S.rod*.04+WX[wx].esc);
+    if(Math.random()<ec){log(`💨 ${f.e} ${f.n} 挣脱鱼钩跑掉了！`);reset(`💨 ${f.e} ${f.n} 跑掉了！（脱钩率 ${Math.round(ec*100)}%）`);return}
+    S.inv[f.e]=(S.inv[f.e]||0)+1;S.dex[f.e]=(S.dex[f.e]||0)+1;S.caught++;
+    log(`钓到了 ${f.e} ${f.n}（${f.p}💰）`);
+    reset(`钓到了 ${f.e} ${f.n}！`);
+  }
+};
+function reset(m){state='idle';$('bob').className='bob hide';$('cast').className='cast';$('cast').textContent='🎣 抛竿';say(m);render()}
+
+function sellAll(){
+  let total=0;
+  for(const f of FISH){const n=S.inv[f.e]||0;total+=n*f.p}
+  if(!total){say('水桶是空的。');return}
+  S.coins+=total;S.inv={};log(`全部卖出，获得 ${total} 💰`);say(`卖出获得 ${total} 💰`);render();
+}
+$('sellAll').onclick=sellAll;
+function sellOne(e){
+  const f=FISH.find(x=>x.e===e);if(!S.inv[e])return;
+  S.inv[e]--;if(!S.inv[e])delete S.inv[e];S.coins+=f.p;render();
+}
+$('reset').onclick=()=>{if(confirm('确定要清除存档重新开始吗？')){S={coins:0,rod:0,lure:0,bucket:0,inv:{},caught:0,dex:{}};save();render()}};
+
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  tab=b.dataset.t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));render();
+});
+
+function buy(type,i){
+  const list=type==='rod'?RODS:type==='lure'?LURES:BUCKETS;
+  if(S.coins<list[i].cost)return;
+  S.coins-=list[i].cost;S[type]=i;render();
+}
+
+function render(){
+  $('coins').textContent=S.coins;
+  $('stat').textContent=`${WX[wx].e}${WX[wx].n} · ${RODS[S.rod].e} ${RODS[S.rod].n} · ${LURES[S.lure].e} ${LURES[S.lure].n} · 累计钓获 ${S.caught}`;
+  $('cap').textContent=`${count()}/${BUCKETS[S.bucket].cap}`;
+  const inv=$('inv');inv.innerHTML='';
+  const keys=FISH.filter(f=>S.inv[f.e]);
+  if(!keys.length)inv.innerHTML='<span class="sub">还没有收获</span>';
+  keys.forEach(f=>{
+    const c=document.createElement('span');c.className='chip';c.style.cursor='pointer';
+    c.innerHTML=`${f.e} ×${S.inv[f.e]} <small>${f.p}💰/只 · 点击卖1只</small>`;
+    c.onclick=()=>sellOne(f.e);inv.appendChild(c);
+  });
+  const sh=$('shop');sh.innerHTML='';
+  if(tab==='dex'){FISH.forEach((f,i)=>{const n=S.dex[f.e]||0;const d=document.createElement('div');d.className='item';d.innerHTML=n?`<div class="ic">${f.e}</div><div class="tx"><b>${f.n}</b><span class="sub">${f.p}💰 · 脱钩率 ${Math.round(ESC[i]*100)}% · 已钓 ${n}</span></div>`:`<div class="ic">❔</div><div class="tx"><b>???</b><span class="sub">尚未钓到</span></div>`;sh.appendChild(d)});save();return}
+  const list=tab==='rod'?RODS:tab==='lure'?LURES:BUCKETS;
+  list.forEach((it,i)=>{
+    const owned=S[tab]>=i,next=i===S[tab]+1;
+    const d=document.createElement('div');d.className='item';
+    const desc=tab==='bucket'?`容量 ${it.cap}`:it.desc;
+    d.innerHTML=`<div class="ic">${it.e}</div><div class="tx"><b>${it.n}</b><span class="sub">${desc}</span></div>`;
+    const b=document.createElement('button');b.className='sm';
+    if(S[tab]===i){b.textContent='使用中';b.disabled=true}
+    else if(owned){b.textContent='已拥有';b.disabled=true}
+    else{b.textContent=`${it.cost} 💰`;b.disabled=!next||S.coins<it.cost;if(!next)b.textContent='🔒 '+it.cost}
+    b.onclick=()=>buy(tab,i);d.appendChild(b);sh.appendChild(d);
+  });
+  save();
+}
+render();
+</script>
+</body>
+</html>
