@@ -28,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"
 .fish1{left:20%;top:70%;animation:sw 9s linear infinite}
 .fish2{left:60%;top:82%;animation:sw 13s linear infinite reverse}
 @keyframes sw{0%{transform:translateX(-30px)}50%{transform:translateX(60px)}100%{transform:translateX(-30px)}}
-.msg{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5);padding:0 8px}
+.msg{z-index:3;position:absolute;left:0;right:0;bottom:34px;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5);padding:0 8px}
 .cast{width:100%;margin:10px 0;padding:16px;font-size:20px;font-weight:700;border:0;border-radius:14px;background:var(--btn);color:var(--btnt);cursor:pointer}
 .cast:active{transform:scale(.98)}
 .cast.hot{background:#e5484d;animation:pulse .4s infinite alternate}
@@ -50,6 +50,25 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .tabs{display:flex;gap:6px;margin-bottom:8px}
 .tab{flex:1;padding:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;cursor:pointer;font-size:14px}
 .tab.on{background:var(--btn);color:var(--btnt);border-color:var(--btn)}
+.deco{position:absolute;bottom:0;pointer-events:none;z-index:1}
+.sway{transform-origin:50% 100%;animation:sway 4s ease-in-out infinite}
+@keyframes sway{50%{transform:rotate(7deg)}}
+.crab{animation:crab 12s ease-in-out infinite alternate}
+@keyframes crab{to{transform:translateX(90px)}}
+.bub{position:absolute;bottom:4px;font-size:12px;opacity:.6;pointer-events:none;animation:up 6s linear infinite}
+@keyframes up{to{transform:translateY(-140px);opacity:0}}
+.rain{position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 2s;background:repeating-linear-gradient(100deg,transparent 0 7px,rgba(255,255,255,.4) 7px 8px);background-size:24px 24px;animation:rain .35s linear infinite}
+@keyframes rain{to{background-position:-8px 24px}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:2}
+body[data-wx="2"] .rain{opacity:.5}
+body[data-wx="3"] .rain{opacity:.9}
+body[data-wx="3"] .flash{animation:flash 7s infinite}
+@keyframes flash{0%,88%,92%,96%,100%{opacity:0}90%,94%{opacity:.7}}
+body::after{content:"";position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50;transition:opacity 2s}
+body[data-wx="1"]::after{opacity:.08}
+body[data-wx="2"]::after{opacity:.2}
+body[data-wx="3"]::after{opacity:.35}
+body[data-wx="2"] .scene,body[data-wx="3"] .scene{filter:saturate(.7)}
 </style>
 </head>
 <body>
@@ -60,7 +79,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   </div>
 
   <div class="scene">
-    <div class="sky">☀️</div><div class="man">🧑‍🌾</div><div class="rod">🎣</div>
+    <div class="sky">☀️</div><div class="rain"></div><div class="flash"></div><div class="man">🧑‍🌾</div><div class="rod">🎣</div>
     <div class="bob hide" id="bob">🔴</div>
     <div class="fish1">🐟</div><div class="fish2">🐠</div>
     <div class="msg" id="msg">点击下方按钮开始钓鱼</div>
@@ -69,7 +88,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
   <button class="cast" id="cast">🎣 抛竿</button>
 
   <div class="card">
-    <h3><span>🪣 水桶 <span class="sub" id="cap"></span></span><button class="sm" id="sellAll">全部卖出</button></h3>
+    <h3><span><span id="bi">🪣</span> 水桶 <span class="sub" id="cap"></span></span><button class="sm" id="sellAll">全部卖出</button></h3>
     <div class="inv" id="inv"></div>
     <div class="log" id="log"></div>
   </div>
@@ -82,23 +101,35 @@ button:disabled{opacity:.4;cursor:not-allowed}
 </div>
 
 <script>
+// x=脱钩率 v=偏爱天气(0晴 1多云 2雨 3雷暴，出现概率×2.5)
 const FISH=[
-  {e:'👢',n:'破靴子',p:1,w:10,r:0},
-  {e:'🦐',n:'小虾',p:8,w:22,r:0},
-  {e:'🐟',n:'小鱼',p:12,w:28,r:0},
-  {e:'🐠',n:'热带鱼',p:25,w:16,r:1},
-  {e:'🦀',n:'螃蟹',p:35,w:14,r:1},
-  {e:'🐡',n:'河豚',p:55,w:9,r:2},
-  {e:'🦑',n:'鱿鱼',p:80,w:6,r:2},
-  {e:'🐙',n:'章鱼',p:130,w:4,r:3},
-  {e:'🦞',n:'龙虾',p:200,w:2.5,r:3},
-  {e:'🦈',n:'鲨鱼',p:450,w:1.2,r:4},
-  {e:'🐋',n:'鲸鱼',p:1200,w:.4,r:5}
+{e:'👢',n:'破靴子',p:1,w:10,r:0,x:0,v:[]},
+{e:'🥫',n:'空罐头',p:2,w:8,r:0,x:0,v:[2]},
+{e:'🦐',n:'小虾',p:8,w:22,r:0,x:.05,v:[0]},
+{e:'🐟',n:'小鱼',p:12,w:28,r:0,x:.1,v:[0,1]},
+{e:'🐚',n:'贝壳',p:15,w:12,r:0,x:.02,v:[1]},
+{e:'🦪',n:'牡蛎',p:22,w:10,r:1,x:.05,v:[1]},
+{e:'🐠',n:'热带鱼',p:25,w:16,r:1,x:.2,v:[0]},
+{e:'🦀',n:'螃蟹',p:35,w:14,r:1,x:.25,v:[1,2]},
+{e:'🪼',n:'水母',p:45,w:8,r:2,x:.2,v:[2,3]},
+{e:'🐡',n:'河豚',p:55,w:9,r:2,x:.3,v:[2]},
+{e:'🐢',n:'海龟',p:70,w:5,r:2,x:.3,v:[1]},
+{e:'🦑',n:'鱿鱼',p:80,w:6,r:2,x:.35,v:[2]},
+{e:'🐍',n:'电鳗',p:110,w:4,r:3,x:.4,v:[3]},
+{e:'🐙',n:'章鱼',p:130,w:4,r:3,x:.4,v:[1,2]},
+{e:'🦞',n:'龙虾',p:200,w:2.5,r:3,x:.45,v:[0]},
+{e:'🦭',n:'海豹',p:260,w:1.8,r:3,x:.5,v:[1]},
+{e:'🐬',n:'海豚',p:320,w:1.4,r:4,x:.5,v:[0]},
+{e:'🦈',n:'鲨鱼',p:450,w:1.2,r:4,x:.55,v:[3]},
+{e:'🧰',n:'沉船宝箱',p:800,w:.7,r:4,x:0,v:[3]},
+{e:'🐋',n:'鲸鱼',p:1200,w:.4,r:5,x:.65,v:[2]},
+{e:'🧜',n:'美人鱼',p:3000,w:.12,r:6,x:.75,v:[3]},
+{e:'🐉',n:'海龙',p:5000,w:.05,r:6,x:.8,v:[3]}
 ];
-const ESC=[0,.05,.1,.2,.25,.3,.35,.4,.45,.55,.65];
+const ESC=FISH.map(f=>f.x);
 const WX=[{e:'☀️',n:'晴天',sp:1,esc:0},{e:'⛅',n:'多云',sp:1.15,esc:0},{e:'🌧️',n:'下雨',sp:1.35,esc:.05},{e:'⛈️',n:'雷暴',sp:1.6,esc:.15}];
-let wx=0;
-function setWx(){wx=Math.floor(Math.random()*4);document.querySelector('.sky').textContent=WX[wx].e;render()}
+let wx=0,curLuck=0;
+function setWx(){const r=Math.random();wx=r<.4?0:r<.65?1:r<.87?2:3;document.querySelector('.sky').textContent=WX[wx].e;document.body.dataset.wx=wx;if(state==='idle')say('天气变了：'+WX[wx].e+WX[wx].n);render()}
 setInterval(setWx,45000);
 const RODS=[
   {e:'🌿',n:'树枝鱼竿',cost:0,speed:1,desc:'等待时间正常'},
@@ -107,12 +138,14 @@ const RODS=[
   {e:'⚡',n:'碳纤维竿',cost:1200,speed:2.3,desc:'极速咬钩'},
   {e:'👑',n:'黄金鱼竿',cost:5000,speed:3.2,desc:'传说级速度'}
 ];
+// 鱼饵为消耗品，每次咬钩（无论钓上或脱钩）消耗 1 个，每包 5 个
 const LURES=[
-  {e:'🪱',n:'普通蚯蚓',cost:0,luck:0,desc:'基础鱼饵'},
-  {e:'🦗',n:'蟋蟀',cost:80,luck:.5,desc:'更容易钓到好货'},
-  {e:'🧀',n:'奶酪饵',cost:400,luck:1.2,desc:'稀有度提升'},
-  {e:'🦐',n:'鲜虾饵',cost:1500,luck:2.2,desc:'吸引大型猎物'},
-  {e:'💎',n:'闪光拟饵',cost:6000,luck:3.8,desc:'深海巨物最爱'}
+  {e:'🪝',n:'空钩',unit:0,luck:0,desc:'无消耗，基础概率'},
+  {e:'🪱',n:'蚯蚓',unit:2,luck:.4,desc:'便宜好用'},
+  {e:'🦗',n:'蟋蟀',unit:6,luck:.9,desc:'更容易钓到好货'},
+  {e:'🧀',n:'奶酪饵',unit:18,luck:1.6,desc:'稀有度提升'},
+  {e:'🦐',n:'鲜虾饵',unit:50,luck:2.6,desc:'吸引大型猎物'},
+  {e:'💎',n:'闪光拟饵',unit:150,luck:4,desc:'深海巨物最爱'}
 ];
 const BUCKETS=[{e:'🪣',n:'小水桶',cost:0,cap:8},{e:'🛢️',n:'大水桶',cost:150,cap:16},{e:'🧊',n:'保鲜箱',cost:700,cap:30},{e:'🚢',n:'渔船货舱',cost:3000,cap:60}];
 
@@ -120,6 +153,8 @@ const KEY='fishing_v1';
 let S={coins:0,rod:0,lure:0,bucket:0,inv:{},caught:0,dex:{}};
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d)S=Object.assign(S,d)}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function fixS(){if(S.rodMax==null)S.rodMax=S.rod;if(!S.baits){S.baits={};S.lure=0}if(!S.dex)S.dex={}}
+fixS();
 
 const $=id=>document.getElementById(id);
 let state='idle',t1=null,t2=null,tab='rod';
@@ -129,22 +164,24 @@ function log(t){const d=document.createElement('div');d.textContent=t;$('log').p
 function say(t){$('msg').textContent=t}
 
 function pick(){
-  const luck=LURES[S.lure].luck;
-  const ws=FISH.map(f=>f.w*(f.r===0?Math.max(.25,1-luck*.18):1+luck*f.r*.6));
+  const luck=curLuck;
+  const ws=FISH.map(f=>f.w*(f.r===0?Math.max(.25,1-luck*.18):1+luck*f.r*.6)*(f.v.includes(wx)?2.5:1));
   let x=Math.random()*ws.reduce((a,b)=>a+b,0);
   for(let i=0;i<FISH.length;i++){x-=ws[i];if(x<=0)return i}
   return 1;
 }
 
+function useBait(){if(S.lure>0){S.baits[S.lure]--;if(S.baits[S.lure]<=0){log(`${LURES[S.lure].e} ${LURES[S.lure].n}用完了`);S.lure=0}render()}}
 $('cast').onclick=()=>{
   if(state==='idle'){
     if(count()>=BUCKETS[S.bucket].cap){say('水桶满了！先卖掉一些吧 🪣');return}
+    if(S.lure>0&&!(S.baits[S.lure]>0)){S.lure=0;log('鱼饵用完了，已换成空钩 🪝');render()}
     state='wait';$('cast').textContent='⏳ 等待鱼儿上钩…（点击可收回）';
     $('bob').className='bob';say('鱼线已抛出…');
     t1=setTimeout(()=>{
-      state='bite';$('bob').className='bob bite';$('cast').className='cast hot';
+      state='bite';curLuck=LURES[S.lure].luck;useBait();$('bob').className='bob bite';$('cast').className='cast hot';
       $('cast').textContent='❗ 快收杆！';say('有鱼咬钩了！');
-      t2=setTimeout(()=>{reset('鱼跑掉了… 🌊')},1300);
+      t2=setTimeout(()=>{reset('你慢了一步，鱼叼着饵跑了… 🌊')},1300);
     },(1800+Math.random()*3200)/(RODS[S.rod].speed*WX[wx].sp));
   }else if(state==='wait'){
     clearTimeout(t1);reset('收得太早啦，什么都没有。');
@@ -171,7 +208,7 @@ function sellOne(e){
   const f=FISH.find(x=>x.e===e);if(!S.inv[e])return;
   S.inv[e]--;if(!S.inv[e])delete S.inv[e];S.coins+=f.p;render();
 }
-$('reset').onclick=()=>{if(confirm('确定要清除存档重新开始吗？')){S={coins:0,rod:0,lure:0,bucket:0,inv:{},caught:0,dex:{}};save();render()}};
+$('reset').onclick=()=>{if(confirm('确定要清除存档重新开始吗？')){S={coins:0,rod:0,lure:0,bucket:0,inv:{},caught:0,dex:{}};fixS();save();render()}};
 
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   tab=b.dataset.t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));render();
@@ -179,14 +216,15 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
 
 function buy(type,i){
   const list=type==='rod'?RODS:type==='lure'?LURES:BUCKETS;
+  if(type==='rod'&&i<=S.rodMax){S.rod=i;render();return}
   if(S.coins<list[i].cost)return;
-  S.coins-=list[i].cost;S[type]=i;render();
+  S.coins-=list[i].cost;S[type]=i;if(type==='rod')S.rodMax=i;render();
 }
 
 function render(){
   $('coins').textContent=S.coins;
-  $('stat').textContent=`${WX[wx].e}${WX[wx].n} · ${RODS[S.rod].e} ${RODS[S.rod].n} · ${LURES[S.lure].e} ${LURES[S.lure].n} · 累计钓获 ${S.caught}`;
-  $('cap').textContent=`${count()}/${BUCKETS[S.bucket].cap}`;
+  $('stat').textContent=`${WX[wx].e}${WX[wx].n} · ${RODS[S.rod].e} ${RODS[S.rod].n} · ${LURES[S.lure].e} ${LURES[S.lure].n}${S.lure?'×'+(S.baits[S.lure]||0):''} · 累计钓获 ${S.caught}`;
+  $('cap').textContent=`${count()}/${BUCKETS[S.bucket].cap}`;$('bi').textContent=BUCKETS[S.bucket].e;
   const inv=$('inv');inv.innerHTML='';
   const keys=FISH.filter(f=>S.inv[f.e]);
   if(!keys.length)inv.innerHTML='<span class="sub">还没有收获</span>';
@@ -196,22 +234,26 @@ function render(){
     c.onclick=()=>sellOne(f.e);inv.appendChild(c);
   });
   const sh=$('shop');sh.innerHTML='';
-  if(tab==='dex'){FISH.forEach((f,i)=>{const n=S.dex[f.e]||0;const d=document.createElement('div');d.className='item';d.innerHTML=n?`<div class="ic">${f.e}</div><div class="tx"><b>${f.n}</b><span class="sub">${f.p}💰 · 脱钩率 ${Math.round(ESC[i]*100)}% · 已钓 ${n}</span></div>`:`<div class="ic">❔</div><div class="tx"><b>???</b><span class="sub">尚未钓到</span></div>`;sh.appendChild(d)});save();return}
+  if(tab==='dex'){FISH.forEach((f,i)=>{const n=S.dex[f.e]||0;const d=document.createElement('div');d.className='item';d.innerHTML=n?`<div class="ic">${f.e}</div><div class="tx"><b>${f.n}</b><span class="sub">${f.p}💰 · 脱钩率 ${Math.round(ESC[i]*100)}% · 偏爱${f.v.length?f.v.map(k=>WX[k].e).join(''):'—'} · 已钓 ${n}</span></div>`:`<div class="ic">❔</div><div class="tx"><b>???</b><span class="sub">尚未钓到</span></div>`;sh.appendChild(d)});save();return}
+  if(tab==='lure'){LURES.forEach((it,i)=>{const d=document.createElement('div');d.className='item';d.innerHTML=`<div class="ic">${it.e}</div><div class="tx"><b>${it.n} <span class="sub">库存 ${i?(S.baits[i]||0):'∞'}</span></b><span class="sub">${it.desc}${i?` · ${it.unit}💰/个`:''}</span></div>`;if(i){const b=document.createElement('button');b.className='sm';b.textContent=`买5个 ${it.unit*5}💰`;b.disabled=S.coins<it.unit*5;b.onclick=()=>{S.coins-=it.unit*5;S.baits[i]=(S.baits[i]||0)+5;render()};d.appendChild(b)}const u=document.createElement('button');u.className='sm';u.style.marginLeft='6px';u.textContent=S.lure===i?'使用中':'装备';u.disabled=S.lure===i||(i>0&&!(S.baits[i]>0));u.onclick=()=>{S.lure=i;render()};d.appendChild(u);sh.appendChild(d)});save();return}
   const list=tab==='rod'?RODS:tab==='lure'?LURES:BUCKETS;
   list.forEach((it,i)=>{
-    const owned=S[tab]>=i,next=i===S[tab]+1;
+    const top=tab==='rod'?S.rodMax:S[tab];const owned=top>=i,next=i===top+1;
     const d=document.createElement('div');d.className='item';
     const desc=tab==='bucket'?`容量 ${it.cap}`:it.desc;
     d.innerHTML=`<div class="ic">${it.e}</div><div class="tx"><b>${it.n}</b><span class="sub">${desc}</span></div>`;
     const b=document.createElement('button');b.className='sm';
     if(S[tab]===i){b.textContent='使用中';b.disabled=true}
-    else if(owned){b.textContent='已拥有';b.disabled=true}
+    else if(owned){b.textContent=tab==='rod'?'装备':'已拥有';b.disabled=tab!=='rod'}
     else{b.textContent=`${it.cost} 💰`;b.disabled=!next||S.coins<it.cost;if(!next)b.textContent='🔒 '+it.cost}
     b.onclick=()=>buy(tab,i);d.appendChild(b);sh.appendChild(d);
   });
   save();
 }
 render();
+(function(){const sc=document.querySelector('.scene');
+[['🪨',5,30],['🌿',13,26],['🪸',27,30],['🌿',44,22],['🪨',56,34],['🐚',68,18],['🌿',78,28],['🪸',90,26],['🦀',35,18]].forEach(([e,l,s],i)=>{const d=document.createElement('span');d.className='deco'+(e==='🌿'||e==='🪸'?' sway':e==='🦀'?' crab':'');d.textContent=e;d.style.cssText=`left:${l}%;font-size:${s}px;animation-delay:-${i}s`;sc.appendChild(d)});
+for(let i=0;i<6;i++){const b=document.createElement('span');b.className='bub';b.textContent='🫧';b.style.cssText=`left:${10+i*15}%;animation-delay:-${i*1.3}s;animation-duration:${5+i%3}s`;sc.appendChild(b)}})();
 </script>
 </body>
 </html>
